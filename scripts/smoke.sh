@@ -60,7 +60,7 @@ run_dep() {   # run_dep ИМЯ библиотека…
     done
     h shell "chmod 755 $D/$name"
     say "$name"
-    h shell "LANG=C.UTF-8 LD_LIBRARY_PATH=$D $D/$name"
+    h shell "LANG=C.UTF-8 ${SMOKE_ENV:-} LD_LIBRARY_PATH=$D $D/$name"
 }
 
 # Ссылки на системные библиотеки под именами, которых в образе oneir нет:
@@ -74,5 +74,24 @@ h shell "ln -sf /system/lib64/chipset-sdk-sp/libshared_libz.z.so $D/libz.so; \
 run_dep hello-glib "$SYSDIR"/lib64/lib{glib,gobject,gio,gmodule}-2.0.so.0 "$SYSDIR"/lib64/libintl.so.8
 # EGL «НЕТ» здесь ожидаемо, пока на стенде нет реализации GL (этап 6).
 run_dep hello-graphics "$SYSDIR"/lib64/libxkbcommon.so.0 "$SYSDIR"/lib64/libepoxy.so.0
+
+# fontconfig: свои настройки во временном каталоге — шрифты из /system/fonts,
+# кэш рядом (в /system писать нельзя и не нужно).
+if [ -x "$DT/hello-fonts" ]; then
+    fc=$(mktemp)
+    cat > "$fc" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <dir>/system/fonts</dir>
+  <cachedir>$D/fc-cache</cachedir>
+</fontconfig>
+EOF
+    h file send "$fc" "$D/fonts.conf" >/dev/null
+    rm -f "$fc"
+    SMOKE_ENV="FONTCONFIG_FILE=$D/fonts.conf" \
+    run_dep hello-fonts "$SYSDIR"/lib64/libicu{uc,i18n,data}.so.74 \
+        "$SYSDIR"/lib64/libfreetype.so.6 "$SYSDIR"/lib64/libharfbuzz.so.0 "$SYSDIR"/lib64/libfontconfig.so.1
+fi
 
 h shell "rm -rf $D" >/dev/null

@@ -74,4 +74,66 @@ C
     llvm-readelf-18 -d "$OUT/hello-graphics" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print "    " $NF}'
 fi
 
+# --- fonts: icu, freetype, harfbuzz, fontconfig --------------------------------
+if pkg-config --exists icu-uc icu-i18n freetype2 harfbuzz harfbuzz-icu fontconfig; then
+    cat > "$OUT/hello-fonts.c" <<'C'
+#include <stdio.h>
+#include <string.h>
+#include <unicode/ucol.h>
+#include <unicode/uloc.h>
+#include <unicode/ustring.h>
+#include <unicode/uversion.h>
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include <hb.h>
+#include <hb-ft.h>
+#include <fontconfig/fontconfig.h>
+int main(void) {
+    /* ICU: сравнение строк по правилам русского языка — то, чего нет в
+       переходнике libicu.so OpenHarmony. Нужны данные ICU (libicudata). */
+    UErrorCode e = U_ZERO_ERROR;
+    UCollator *c = ucol_open("ru", &e);
+    UChar a[8], b[8];
+    u_uastrcpy(a, "e"); u_uastrcpy(b, "z");
+    int cmp = U_SUCCESS(e) ? ucol_strcoll(c, a, -1, b, -1) : 9;
+    UVersionInfo v; char vs[U_MAX_VERSION_STRING_LENGTH]; u_getVersion(v); u_versionToString(v, vs);
+
+    /* freetype + harfbuzz: открыть системный шрифт и разметить строку. */
+    FcInit();
+    FcPattern *p = FcNameParse((const FcChar8 *)"sans-serif");
+    FcConfigSubstitute(NULL, p, FcMatchPattern); FcDefaultSubstitute(p);
+    FcResult r; FcPattern *m = FcFontMatch(NULL, p, &r);
+    FcChar8 *file = NULL;
+    if (m) FcPatternGetString(m, FC_FILE, 0, &file);
+    int nfonts = 0;
+    FcFontSet *fs = FcConfigGetFonts(NULL, FcSetSystem);
+    if (fs) nfonts = fs->nfont;
+
+    FT_Library ft; FT_Face face = NULL; int glyphs = -1;
+    FT_Init_FreeType(&ft);
+    if (file && FT_New_Face(ft, (const char *)file, 0, &face) == 0) {
+        FT_Set_Char_Size(face, 0, 16 * 64, 96, 96);
+        hb_font_t *f = hb_ft_font_create_referenced(face);
+        hb_buffer_t *buf = hb_buffer_create();
+        hb_buffer_add_utf8(buf, "Привет", -1, 0, -1);
+        hb_buffer_guess_segment_properties(buf);
+        hb_shape(f, buf, NULL, 0);
+        glyphs = (int)hb_buffer_get_length(buf);
+    }
+    int ftmaj, ftmin, ftpat; FT_Library_Version(ft, &ftmaj, &ftmin, &ftpat);
+    printf("hello-fonts: icu %s, ru e<z %s, freetype %d.%d.%d, harfbuzz %s, "
+           "fontconfig шрифтов %d, sans-serif → %s, глифов в «Привет» %d\n",
+           vs, cmp < 0 ? "да" : "НЕТ", ftmaj, ftmin, ftpat, hb_version_string(),
+           nfonts, file ? (const char *)file : "(нет)", glyphs);
+    return 0;
+}
+C
+    say "hello-fonts"
+    "$CLANG" $OH $CFLAGS_COMMON $(pkg-config --cflags icu-uc icu-i18n freetype2 harfbuzz fontconfig) $OHLINK \
+        -o "$OUT/hello-fonts" "$OUT/hello-fonts.c" \
+        $(pkg-config --libs icu-uc icu-i18n freetype2 harfbuzz fontconfig)
+    file -b "$OUT/hello-fonts" | cut -d, -f1-2
+    llvm-readelf-18 -d "$OUT/hello-fonts" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print "    " $NF}'
+fi
+
 say "готово: build/deps-test/. Запуск на стенде: ./wpe.sh smoke"

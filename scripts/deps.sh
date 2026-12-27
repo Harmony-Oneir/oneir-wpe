@@ -120,10 +120,91 @@ b_libwebp() {
 group_graphics() { b_libxkbcommon; b_libepoxy; b_libpng; b_libjpeg_turbo; b_libwebp; }
 
 # ==============================================================================
+#  fonts: icu, freetype, harfbuzz, expat, fontconfig
+# ==============================================================================
+
+b_icu() {
+    # Свой ICU, а не /system/lib64/libicu.so: переходник OpenHarmony выставляет
+    # наружу лишь часть ICU (нет языковых соглашений, приведения регистра с
+    # учётом языка, поиска по тексту), а WebKit всё это использует.
+    # Версия 74.2 — та же, что в дереве OpenHarmony.
+    #
+    # ICU собирается в два захода: сперва её средства для машины сборки
+    # (порождают данные), потом сама библиотека под цель с --with-cross-build.
+    local src; src=$(lib_src icu)
+
+    if lib_begin_as icu-host icu host; then
+        (
+            # Обычный компилятор машины сборки, без наших доводов.
+            unset CC CXX AR RANLIB STRIP NM CFLAGS CXXFLAGS LDFLAGS \
+                  PKG_CONFIG_LIBDIR PKG_CONFIG_PATH PKG_CONFIG_SYSROOT_DIR
+            cd "$BLD/icu-host"
+            run_logged icu-host "$src/source/configure" \
+                --disable-shared --enable-static --disable-tests --disable-samples \
+                --disable-extras --disable-layoutex
+            run_logged icu-host make -j"$JOBS"
+        )
+        lib_end icu-host
+    fi
+
+    if lib_begin_as icu icu target "$(cat "$STAMPS/icu-host")"; then
+        (
+            . "$TC/autotools.env"
+            cd "$BLD/icu"
+            run_logged icu "$src/source/configure" \
+                --host=x86_64-unknown-linux-musl --prefix="$ROOT" --libdir="$ROOT/lib64" \
+                --with-cross-build="$BLD/icu-host" \
+                --enable-shared --disable-static \
+                --disable-tests --disable-samples --disable-extras --disable-layoutex \
+                --disable-tools
+            run_logged icu make -j"$JOBS"
+            run_logged icu make install DESTDIR="$STAGE"
+        )
+        lib_end icu
+    fi
+}
+
+b_freetype() {
+    # Без harfbuzz: иначе зависимость кольцевая (harfbuzz собирается следом
+    # и видит freetype).
+    meson_build freetype -Dharfbuzz=disabled -Dbrotli=disabled -Dpng=enabled -Dzlib=system
+}
+
+b_harfbuzz() {
+    meson_build harfbuzz \
+        -Dglib=enabled -Dicu=enabled -Dfreetype=enabled \
+        -Dcairo=disabled -Dtests=disabled -Ddocs=disabled -Dintrospection=disabled
+}
+
+b_expat() {
+    autotools expat --disable-shared --enable-static \
+        --without-examples --without-tests --without-docbook
+}
+
+b_fontconfig() {
+    # Нужен не самому WPE, а Skia: она ищет шрифты через fontconfig.
+    meson_build fontconfig \
+        --sysconfdir /system/etc \
+        -Ddoc=disabled -Dtests=disabled -Dtools=disabled -Dnls=disabled \
+        -Dcache-build=disabled \
+        -Dbaseconfig-dir=/system/etc/fonts \
+        -Dtemplate-dir=/system/etc/fonts/conf.avail \
+        -Dxml-dir=/system/etc/fonts \
+        -Ddefault-fonts-dirs=/system/fonts \
+        -Dadditional-fonts-dirs=no
+    # Шрифты устройства — в /system/fonts. Без этого fontconfig ищет их в
+    # /usr/share/fonts, которого на устройстве нет, и часть надписей
+    # (кнопки, поля) не рисуется. Прежняя сборка правила fonts.conf при
+    # укладке, теперь каталог задан при сборке.
+}
+
+group_fonts() { b_icu; b_freetype; b_harfbuzz; b_expat; b_fontconfig; }
+
+# ==============================================================================
 #  Разбор доводов
 # ==============================================================================
 
-DEP_GROUPS="base graphics"
+DEP_GROUPS="base graphics fonts"
 
 run_target() {
     local t=$1

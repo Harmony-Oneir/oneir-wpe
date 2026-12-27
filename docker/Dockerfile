@@ -27,10 +27,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # --- Meson --------------------------------------------------------------------
 # Из pip: в Ubuntu версия старее, чем ожидают glib и libsoup.
+# Версия закреплена: в 1.13.1 при перекрёстной сборке meson отдаёт сборщику
+# связей пустой -Wl,-rpath, — clang отбрасывает пустое значение, и -rpath
+# съедает следующий довод (--start-group). harfbuzz на этом не собирается.
+# 1.12.1 — та же, на которой шла прежняя сборка.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-setuptools \
  && rm -rf /var/lib/apt/lists/* \
- && pip3 install --break-system-packages --no-cache-dir -U meson
+ && pip3 install --break-system-packages --no-cache-dir meson==1.12.1
 
 # --- Порождение исходников ----------------------------------------------------
 # WebKit пишет часть своего кода сам: привязки к JavaScript (ruby, perl),

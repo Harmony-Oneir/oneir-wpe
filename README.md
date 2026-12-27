@@ -198,6 +198,7 @@ Meson запускается с `--wrap-mode=nodownload`: во время сбо
 |--------|------------|-----------|
 | base | описание zlib, libffi, pcre2 (статически), proxy-libintl, glib | готово |
 | graphics | libxkbcommon, libepoxy, libpng, libjpeg-turbo, libwebp (картинки статически) | готово |
+| fonts | icu (в два захода), freetype, harfbuzz, expat (статически), fontconfig | готово |
 
 Заметки для укладки на стенд (этап 8):
 
@@ -211,6 +212,19 @@ Meson запускается с `--wrap-mode=nodownload`: во время сбо
   ссылки. Сам EGL заработает только после этапа 6 (Mesa zink).
 - **Раскладки клавиатуры.** xkbcommon собран без данных xkeyboard-config,
   на устройстве их нет. Понадобятся площадке вывода (этап 7) — решим там.
+
+- **ICU.** Свои `libicuuc.so.74`, `libicui18n.so.74`, `libicudata.so.74`
+  (данные — около 30 МБ). Переходник `/system/lib64/libicu.so` OpenHarmony
+  отдаёт лишь часть ICU, а WebKit нужны языковые правила сравнения,
+  приведения регистра и поиска.
+- **fontconfig** собран с каталогом шрифтов `/system/fonts`. Кэш по
+  умолчанию — `/system/var/cache/fontconfig`, на устройстве он только для
+  чтения; приложению зададим свой (`XDG_CACHE_HOME`) на этапе 9.
+
+Meson в образе закреплён на 1.12.1: в 1.13.1 при перекрёстной сборке он
+отдаёт сборщику связей пустой `-rpath`, и harfbuzz не собирается. Версия
+meson входит в метку сборки, так что после смены образа библиотеки на meson
+пересоберутся сами.
 
 Своё описание `zlib.pc`: zlib берём из пакета разработчика, но описания для
 pkg-config там нет, а libpng, freetype, libsoup и WebKit спрашивают именно

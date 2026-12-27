@@ -18,24 +18,28 @@ lib_src() {
     echo "$WS/$1"
 }
 
-# Отпечаток: состояние рабочей копии + способ сборки + доводы.
+# Отпечаток: состояние рабочей копии ИСХОДНИКА + способ сборки + доводы.
 lib_fingerprint() {
-    local name=$1; shift
-    { git -C "$WS/$name" -c safe.directory='*' rev-parse HEAD; printf '%s\n' "$@"; } | sha256sum | awk '{print $1}'
+    local src=$1; shift
+    { git -C "$WS/$src" -c safe.directory='*' rev-parse HEAD; printf '%s\n' "$@"; } | sha256sum | awk '{print $1}'
 }
 
-# lib_begin ИМЯ доводы… — вернуть 1, если уже собрано с теми же доводами.
-lib_begin() {
-    local name=$1; shift
-    local fp; fp=$(lib_fingerprint "$name" "$@")
+# lib_begin_as МЕТКА ИСХОДНИК доводы… — то же, что lib_begin, когда из одних
+# исходников собирается несколько вещей (ICU для машины сборки и для цели).
+lib_begin_as() {
+    local name=$1 src=$2; shift 2
+    local fp; fp=$(lib_fingerprint "$src" "$@")
     if [ "${FORCE:-0}" != 1 ] && [ -f "$STAMPS/$name" ] && [ "$(cat "$STAMPS/$name")" = "$fp" ]; then
         printf '\033[2m    %s — уже собрана\033[0m\n' "$name"
         return 1
     fi
-    say "$name $(awk '{print $2}' "$REPO/third_party/$name/.oneir-source" 2>/dev/null)"
+    say "$name $(awk '{print $2}' "$REPO/third_party/$src/.oneir-source" 2>/dev/null)"
     rm -rf "$BLD/$name"; mkdir -p "$BLD/$name" "$LOGS"; : > "$LOGS/$name.log"
     LIB_FP=$fp
 }
+
+# lib_begin ИМЯ доводы… — вернуть 1, если уже собрано с теми же доводами.
+lib_begin() { lib_begin_as "$1" "$1" "${@:2}"; }
 
 lib_end() {
     mkdir -p "$STAMPS"; echo "$LIB_FP" > "$STAMPS/$1"
@@ -62,7 +66,7 @@ autotools() {
 meson_build() {
     local name=$1; shift
     local src; src=$(lib_src "$name")
-    lib_begin "$name" meson "$@" || return 0
+    lib_begin "$name" meson "$(meson --version)" "$@" || return 0
     # --wrap-mode=nodownload: ничего не качать во время сборки. Всё, что
     # нужно, лежит в third_party; недостающее подпроект — ошибка, а не
     # тихая загрузка из сети.
