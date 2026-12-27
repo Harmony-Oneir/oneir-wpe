@@ -28,7 +28,7 @@ WPE WebKit OpenHarmony 7.0, x86_64. Стенд oneir: Lenovo с Intel HD 620.
 | 1 | Исходники | `third_party/`, `sources.sha256` | готово |
 | 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | готово |
 | 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | готово |
-| 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | — |
+| 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | в работе |
 | 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | — |
 | 6 | GL на стенде | Mesa zink поверх anv, обёртка EGL с GL→Vulkan | — |
 | 7 | Площадка вывода | `libWPEPlatformOHOS.so` | — |
@@ -171,3 +171,37 @@ chmod +x wpe.sh
 (`/data/local/tmp`) и убирает за собой; в `/system` ничего не пишет. Адрес
 стенда, путь к hdc и его библиотеки берутся из `config.sh` (`HDC_TARGET`,
 `HDC`, `LIBS`); относительные пути считаются от дерева oneir.
+
+## Этап 4. Зависимости
+
+Собираются по группам из `sources.list`, в `stage/root/system` — так, будто
+живут в `/system` на устройстве.
+
+```sh
+./wpe.sh deps base        # одна группа
+./wpe.sh deps glib        # одна библиотека
+./wpe.sh deps             # все готовые группы по порядку
+./wpe.sh deps-check       # собрать проверки против stage/
+./wpe.sh smoke            # запустить проверки на стенде
+```
+
+Каждая библиотека собирается из рабочей копии `build/src/<имя>` (выпуск +
+патчи) в `build/obj/<имя>`, журнал — `build/logs/<имя>.log`. Метка
+`build/stamps/<имя>` помнит, с какими патчами и доводами библиотека собрана:
+если они изменились, библиотека пересобирается сама. Пересобрать вручную —
+`FORCE=1 ./wpe.sh deps <имя>`.
+
+Meson запускается с `--wrap-mode=nodownload`: во время сборки ничего не
+качается, всё лежит в `third_party/`.
+
+| Группа | Библиотеки | Состояние |
+|--------|------------|-----------|
+| base | libffi, pcre2 (статически), proxy-libintl, glib | готово |
+
+Заметки для укладки на стенд (этап 8):
+
+- **libz.so.** gio тянет `libz.so`, а в образе oneir zlib есть только как
+  `/system/lib64/chipset-sdk-sp/libshared_libz.z.so`, без ссылки `libz.so`.
+  Ссылку надо добавить в образ (в дереве у `shared_libz` она объявлена как
+  `symlink_target_name`, но в список файлов oneir не попала).
+- **libintl.so.8** — заглушка proxy-libintl, ставится вместе с glib.

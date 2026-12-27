@@ -43,7 +43,9 @@ else sha() { shasum -a 256 | awk '{print $1}'; }; fi
 
 # Внутренний git рабочей копии: без чужих настроек подписи и перехватчиков.
 wgit() {
-    git -C "$1" -c user.name="oneir-wpe" -c user.email="oneir-wpe@localhost" \
+    # safe.directory: файлы копии могут принадлежать другому владельцу
+    # (распаковка от root, контейнер под другим uid) — git тогда отказывается.
+    git -C "$1" -c safe.directory='*' -c user.name="oneir-wpe" -c user.email="oneir-wpe@localhost" \
         -c commit.gpgsign=false -c core.hooksPath=/dev/null "${@:2}"
 }
 
@@ -117,10 +119,11 @@ prepare() {
     say "$lib: рабочая копия (патчей: $n)"
     rm -rf "$w"; mkdir -p "$w"
     # Копируем без служебного файла импорта.
-    (cd "$TP/$lib" && tar -cf - --exclude=./.oneir-source .) | tar -C "$w" -xf -
+    (cd "$TP/$lib" && tar -cf - --exclude=./.oneir-source .) | tar -C "$w" --no-same-owner -xf -
     wgit "$w" init -q
     # Свёртки бывают со своими .gitignore — в копии нужно видеть всё.
-    printf '*\n!*\n' > "$w/.git/info/exclude"
+    # Следы meson в исходниках (замок подпроектов) правкой не считаются.
+    printf '*\n!*\n.wraplock\n/subprojects/packagecache/\n' > "$w/.git/info/exclude"
     wgit "$w" add -A -f
     wgit "$w" commit -q -m "upstream: $(awk '{print $1, $2}' "$TP/$lib/.oneir-source" 2>/dev/null || echo "$lib")"
     wgit "$w" tag upstream

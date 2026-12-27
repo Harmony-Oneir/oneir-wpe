@@ -19,6 +19,7 @@ toolchain llvm-project    18.1.8   llvm-project-18.1.8.src   llvm-project-18.1.8
 
 base      libffi          3.4.6    libffi-3.4.6              libffi-3.4.6.tar.gz              https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz
 base      pcre2           10.44    pcre2-10.44               pcre2-10.44.tar.gz               https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.44/pcre2-10.44.tar.gz
+base      proxy-libintl   0.4      proxy-libintl-0.4         proxy-libintl-0.4.tar.gz         https://github.com/frida/proxy-libintl/archive/refs/tags/0.4.tar.gz
 base      glib            2.78.6   glib-2.78.6               glib-2.78.6.tar.xz               https://download.gnome.org/sources/glib/2.78/glib-2.78.6.tar.xz
 
 graphics  libxkbcommon    1.7.0    libxkbcommon-1.7.0        libxkbcommon-1.7.0.tar.xz        https://xkbcommon.org/download/libxkbcommon-1.7.0.tar.xz

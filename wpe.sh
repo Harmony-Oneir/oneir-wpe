@@ -7,6 +7,8 @@
 #   ./wpe.sh libcxx           libc++ 18                               (этап 3)
 #   ./wpe.sh toolchain-check  собрать «привет» на C и C++             (этап 3)
 #   ./wpe.sh smoke            запустить «привет» на стенде через hdc  (этап 3)
+#   ./wpe.sh deps [группа…]   зависимости в stage/root/system         (этап 4)
+#   ./wpe.sh deps-check       собрать проверки зависимостей           (этап 4)
 #   ./wpe.sh shell            войти в оболочку контейнера
 #   ./wpe.sh run КОМ…         выполнить команду в контейнере
 
@@ -47,6 +49,8 @@ case "${1:-}" in
     libcxx)          run bash scripts/build-libcxx.sh ;;
     toolchain-check) run bash scripts/check-toolchain.sh ;;
     smoke)           bash "$REPO/scripts/smoke.sh" ;;
+    deps)            shift; run bash scripts/deps.sh "$@" ;;
+    deps-check)      run bash scripts/check-deps.sh ;;
     run)   shift; run "$@" ;;
-    *)     sed -n '2,13p' "$0"; exit 1 ;;
+    *)     sed -n '2,15p' "$0"; exit 1 ;;
 esac
