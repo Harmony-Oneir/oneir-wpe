@@ -199,6 +199,8 @@ Meson запускается с `--wrap-mode=nodownload`: во время сбо
 | base | описание zlib, libffi, pcre2 (статически), proxy-libintl, glib | готово |
 | graphics | libxkbcommon, libepoxy, libpng, libjpeg-turbo, libwebp (картинки статически) | готово |
 | fonts | icu (в два захода), freetype, harfbuzz, expat (статически), fontconfig | готово |
+| data | libxml2, sqlite (статически) | готово |
+| net | libtasn1, libgpg-error, libgcrypt, openssl (статически), nghttp2 (статически), libpsl, libsoup, glib-networking | готово |
 
 Заметки для укладки на стенд (этап 8):
 
@@ -220,6 +222,14 @@ Meson запускается с `--wrap-mode=nodownload`: во время сбо
 - **fontconfig** собран с каталогом шрифтов `/system/fonts`. Кэш по
   умолчанию — `/system/var/cache/fontconfig`, на устройстве он только для
   чтения; приложению зададим свой (`XDG_CACHE_HOME`) на этапе 9.
+
+- **Защищённые соединения.** glib-networking ставит дополнение gio
+  `/system/lib64/gio/modules/libgioopenssl.so`; без него libsoup не умеет
+  HTTPS. OpenSSL ищет удостоверения в `/system/etc/ssl` (`cert.pem`,
+  `certs/`); в образе oneir сейчас есть `certs/cacert.pem` — нужен
+  `cert.pem` или `SSL_CERT_FILE`.
+- **DNS** на oneir штатный (netsysnative), своего распорядителя, как в
+  arkvm, не нужно.
 
 Meson в образе закреплён на 1.12.1: в 1.13.1 при перекрёстной сборке он
 отдаёт сборщику связей пустой `-rpath`, и harfbuzz не собирается. Версия

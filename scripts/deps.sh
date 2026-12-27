@@ -201,10 +201,133 @@ b_fontconfig() {
 group_fonts() { b_icu; b_freetype; b_harfbuzz; b_expat; b_fontconfig; }
 
 # ==============================================================================
+#  data: libxml2, sqlite
+# ==============================================================================
+
+b_libxml2() {
+    autotools libxml2 --disable-shared --enable-static \
+        --without-python --without-lzma --without-iconv --without-debug
+}
+
+b_sqlite() {
+    autotools sqlite --disable-shared --enable-static --disable-readline
+}
+
+group_data() { b_libxml2; b_sqlite; }
+
+# ==============================================================================
+#  net: libtasn1, libgpg-error, libgcrypt, openssl, nghttp2, libpsl, libsoup,
+#       glib-networking
+# ==============================================================================
+# Сетевая часть WPE прибита к libsoup, выбора с curl нет. libsoup тянет
+# nghttp2 (HTTP/2) и libpsl (доменные суффиксы), защищённые соединения ей
+# даёт glib-networking поверх OpenSSL.
+#
+# gl_cv_have_weak=no (libgpg-error, libgcrypt): OpenHarmony выбросил из своей
+# musl pthread_cancel, а gnulib проверяет «потоки подключены» именно по нему.
+
+b_libtasn1() {
+    autotools libtasn1 --disable-shared --enable-static --disable-doc --disable-gtk-doc
+}
+
+b_libgpg_error() {
+    autotools libgpg-error --disable-shared --enable-static \
+        --disable-nls --disable-doc --disable-tests --enable-threads=posix \
+        gl_cv_have_weak=no
+}
+
+b_libgcrypt() {
+    # libgcrypt спрашивает о libgpg-error сценарий gpg-error-config.
+    # Настоящий назвал бы пути на устройстве (/system/...), которых на машине
+    # сборки нет, — подкладываем свой, с путями промежуточного корня.
+    local ver; ver=$(awk '{print $2}' "$REPO/third_party/libgpg-error/.oneir-source")
+    mkdir -p "$SYSDIR/bin"
+    cat > "$SYSDIR/bin/gpg-error-config" <<EOF
+#!/bin/sh
+# Порождено scripts/deps.sh: сведения о libgpg-error для сборки libgcrypt.
+while [ \$# -gt 0 ]; do
+    case "\$1" in
+        --version) echo "$ver" ;;
+        --cflags)  echo "-I$SYSDIR/include" ;;
+        --libs)    echo "-L$SYSDIR/lib64 -lgpg-error" ;;
+    esac
+    shift
+done
+EOF
+    chmod +x "$SYSDIR/bin/gpg-error-config"
+    autotools libgcrypt --disable-shared --enable-static \
+        --disable-doc --disable-tests --with-libgpg-error-prefix="$SYSDIR" \
+        gl_cv_have_weak=no
+}
+
+b_openssl() {
+    # Своё средство настройки. --openssldir — где искать доверенные
+    # удостоверения уже на устройстве: /system/etc/ssl/cert.pem и certs/.
+    local src; src=$(lib_src openssl)
+    lib_begin openssl Configure linux-x86_64 no-shared no-tests no-asm "LDFLAGS=$OHLINK" || return 0
+    (
+        cd "$BLD/openssl"
+        run_logged openssl "$src/Configure" linux-x86_64 \
+            --prefix="$ROOT" --libdir=lib64 --openssldir=/system/etc/ssl \
+            no-shared no-tests no-asm \
+            CC="$CLANG" CFLAGS="$OH $CFLAGS_COMMON" LDFLAGS="$OHLINK" \
+            AR=llvm-ar-18 RANLIB=llvm-ranlib-18
+        # LDFLAGS обязательно: модуль legacy.so связывается как разделяемая
+        # библиотека, и без --unwindlib=none clang ищет libunwind.a.
+        run_logged openssl make -j"$JOBS"
+        run_logged openssl make install_sw DESTDIR="$STAGE"
+    )
+    lib_end openssl
+}
+
+b_nghttp2() {
+    autotools nghttp2 --enable-lib-only --disable-shared --enable-static
+}
+
+b_libpsl() {
+    # builtin=true — таблица доменных окончаний встроена в библиотеку (она
+    # лежит в выпуске). Без неё libsoup жалуется на каждый запрос, а печенья
+    # по доменам разбираются неверно. runtime=no — без libidn2.
+    meson_build libpsl -Druntime=no -Dbuiltin=true -Dtests=false
+}
+
+b_libsoup() {
+    # tls_check=false: проверка готовой glib-networking, а мы собираем её
+    # следом — настройка расплетает этот порядок.
+    meson_build libsoup \
+        -Dgssapi=disabled -Dntlm=disabled -Dbrotli=disabled -Dsysprof=disabled \
+        -Dintrospection=disabled -Dvapi=disabled -Ddocs=disabled \
+        -Dtests=false -Dtls_check=false
+}
+
+b_glib_networking() {
+    # Установка спотыкается на gio-querymodules: он собран под OpenHarmony и
+    # здесь не запускается. Он лишь готовит список дополнений gio, без списка
+    # gio просматривает каталог сам. Поэтому ошибку установки глотаем и
+    # проверяем по файлу.
+    local src; src=$(lib_src glib-networking)
+    local args=(-Dgnutls=disabled -Dopenssl=enabled -Dlibproxy=disabled
+                -Dgnome_proxy=disabled -Dinstalled_tests=false)
+    lib_begin glib-networking meson "$(meson --version)" "${args[@]}" || return 0
+    run_logged glib-networking meson setup "$BLD/glib-networking" "$src" \
+        --cross-file "$TC/ohos.cross" --buildtype release --wrap-mode=nodownload "${args[@]}"
+    run_logged glib-networking ninja -C "$BLD/glib-networking" -j"$JOBS"
+    DESTDIR="$STAGE" ninja -C "$BLD/glib-networking" install >> "$LOGS/glib-networking.log" 2>&1 || true
+    [ -f "$SYSDIR/lib64/gio/modules/libgioopenssl.so" ] \
+        || die "glib-networking не поставила libgioopenssl.so, журнал: build/logs/glib-networking.log"
+    lib_end glib-networking
+}
+
+group_net() {
+    b_libtasn1; b_libgpg_error; b_libgcrypt; b_openssl
+    b_nghttp2; b_libpsl; b_libsoup; b_glib_networking
+}
+
+# ==============================================================================
 #  Разбор доводов
 # ==============================================================================
 
-DEP_GROUPS="base graphics fonts"
+DEP_GROUPS="base graphics fonts data net"
 
 run_target() {
     local t=$1

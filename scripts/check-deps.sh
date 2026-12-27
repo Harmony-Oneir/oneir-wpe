@@ -15,9 +15,13 @@ export PKG_CONFIG_SYSROOT_DIR="$STAGE" PKG_CONFIG_LIBDIR="$SYSDIR/lib64/pkgconfi
 # --- glib, gobject, gio -------------------------------------------------------
 if pkg-config --exists gio-2.0; then
     cat > "$OUT/hello-glib.c" <<'C'
+#include <locale.h>
 #include <glib.h>
 #include <gio/gio.h>
 int main(void) {
+    /* Без setlocale musl отвечает glib «кодировка ASCII», и g_print заменяет
+       кириллицу звёздочками, какой бы LANG ни стоял. */
+    setlocale(LC_ALL, "");
     GHashTable *t = g_hash_table_new(g_str_hash, g_str_equal);
     g_hash_table_insert(t, "ключ", "значение");
     GRegex *re = g_regex_new("^зн", 0, 0, NULL);          /* pcre2 */
@@ -134,6 +138,62 @@ C
         $(pkg-config --libs icu-uc icu-i18n freetype2 harfbuzz fontconfig)
     file -b "$OUT/hello-fonts" | cut -d, -f1-2
     llvm-readelf-18 -d "$OUT/hello-fonts" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print "    " $NF}'
+fi
+
+# --- data + net: libxml2, sqlite, gcrypt, openssl, libsoup, glib-networking -----
+if pkg-config --exists libsoup-3.0 libxml-2.0 sqlite3 libgcrypt openssl; then
+    cat > "$OUT/hello-net.c" <<'C'
+#include <locale.h>
+#include <stdio.h>
+#include <string.h>
+#include <libxml/parser.h>
+#include <sqlite3.h>
+#include <gcrypt.h>
+#include <openssl/opensslv.h>
+#include <libsoup/soup.h>
+int main(int argc, char **argv) {
+    setlocale(LC_ALL, "");
+    const char *url = argc > 1 ? argv[1] : "https://example.com/";
+
+    /* libxml2: разобрать строку. */
+    xmlDocPtr doc = xmlReadMemory("<a><b>привет</b></a>", 21, "x.xml", "UTF-8", 0);
+    /* sqlite: база в памяти. */
+    sqlite3 *db; char *err = NULL;
+    int sq = sqlite3_open(":memory:", &db) == SQLITE_OK &&
+             sqlite3_exec(db, "create table t(x); insert into t values(1);", NULL, NULL, &err) == SQLITE_OK;
+    /* gcrypt: версия и самопроверка. */
+    const char *gc = gcry_check_version(NULL);
+
+    /* glib-networking: есть ли защищённые соединения (дополнение gio). */
+    GTlsBackend *tls = g_tls_backend_get_default();
+    gboolean has_tls = g_tls_backend_supports_tls(tls);
+
+    /* libsoup: настоящий запрос по HTTPS. */
+    SoupSession *s = soup_session_new_with_options("timeout", 15, NULL);
+    SoupMessage *m = soup_message_new("GET", url);
+    GError *e = NULL;
+    GBytes *body = soup_session_send_and_read(s, m, NULL, &e);
+    char res[256];
+    if (body)
+        snprintf(res, sizeof res, "%s → %u, %zu байт", url,
+                 soup_message_get_status(m), g_bytes_get_size(body));
+    else
+        snprintf(res, sizeof res, "%s → ошибка: %s", url, e ? e->message : "?");
+
+    printf("hello-net: libxml2 %s, sqlite %s %s, gcrypt %s, %s, libsoup %u.%u.%u, TLS %s (%s)\n",
+           doc ? "да" : "НЕТ", sqlite3_libversion(), sq ? "да" : "НЕТ", gc ? gc : "НЕТ",
+           OPENSSL_VERSION_TEXT, soup_get_major_version(), soup_get_minor_version(),
+           soup_get_micro_version(), has_tls ? "да" : "НЕТ", G_OBJECT_TYPE_NAME(tls));
+    printf("hello-net: %s\n", res);
+    return 0;
+}
+C
+    say "hello-net"
+    "$CLANG" $OH $CFLAGS_COMMON $(pkg-config --cflags libsoup-3.0 libxml-2.0 sqlite3 libgcrypt openssl) $OHLINK \
+        -o "$OUT/hello-net" "$OUT/hello-net.c" \
+        $(pkg-config --libs libsoup-3.0) $(pkg-config --libs --static libxml-2.0 sqlite3 libgcrypt)
+    file -b "$OUT/hello-net" | cut -d, -f1-2
+    llvm-readelf-18 -d "$OUT/hello-net" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print "    " $NF}'
 fi
 
 say "готово: build/deps-test/. Запуск на стенде: ./wpe.sh smoke"

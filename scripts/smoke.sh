@@ -94,4 +94,14 @@ EOF
         "$SYSDIR"/lib64/libfreetype.so.6 "$SYSDIR"/lib64/libharfbuzz.so.0 "$SYSDIR"/lib64/libfontconfig.so.1
 fi
 
+# libsoup + glib-networking: настоящий запрос по HTTPS. Дополнение gio
+# (libgioopenssl.so) — из своего каталога, удостоверения — системные
+# (/system/etc/ssl/certs/cacert.pem лежит в образе oneir).
+if [ -x "$DT/hello-net" ]; then
+    h shell "mkdir -p $D/gio-modules"
+    h file send "$(readlink -f "$SYSDIR/lib64/gio/modules/libgioopenssl.so")" "$D/gio-modules/libgioopenssl.so" >/dev/null
+    SMOKE_ENV="GIO_MODULE_DIR=$D/gio-modules SSL_CERT_FILE=/system/etc/ssl/certs/cacert.pem" \
+    run_dep hello-net "$SYSDIR"/lib64/libsoup-3.0.so.0 "$SYSDIR"/lib64/libpsl.so.5
+fi
+
 h shell "rm -rf $D" >/dev/null
