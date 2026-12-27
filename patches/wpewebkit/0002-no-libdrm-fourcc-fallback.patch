@@ -1,0 +1,22 @@
+Сборка без libdrm: запасные определения кодов форматов буферов
+
+diff --git a/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp b/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp
+index 22c44ab7..c9cccd32 100644
+--- a/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp
++++ b/Source/WebKit/UIProcess/wpe/AcceleratedBackingStore.cpp
+@@ -43,6 +43,15 @@
+ #include <drm_fourcc.h>
+ #endif
+ 
++// Коды форматов — часть общего соглашения о буферах, а не принадлежность
++// libdrm. Задаём их, если заголовка нет.
++#ifndef DRM_FORMAT_XRGB8888
++#define DRM_FORMAT_XRGB8888 0x34325258 /* 'XR24' */
++#endif
++#ifndef DRM_FORMAT_ARGB8888
++#define DRM_FORMAT_ARGB8888 0x34325241 /* 'AR24' */
++#endif
++
+ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
+ #include <skia/core/SkColorSpace.h>
+ #include <skia/core/SkPixmap.h>
