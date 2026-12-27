@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Импорт исходников в репозиторий: распаковать свёртку в third_party/<имя>/
+# Импорт исходников в репозиторий (версия 5): распаковать свёртку в third_party/<имя>/
 # и сделать отдельный коммит. Работает на macOS и Linux.
 #
 #   scripts/import.sh ~/Downloads             все, что найдутся в папке
@@ -78,7 +78,7 @@ touch "$probe-a"; [ -e "$probe-A" ] && CASE_SENSITIVE=0; rm -f "$probe-a"
 # (KEY_A/KEY_a), а для сборки не нужны.
 excludes_for() {
     case "$1" in
-        wpewebkit) echo "documentation" ;;
+        wpewebkit) echo "Documentation" ;;
         *) ;;
     esac
 }
@@ -155,10 +155,10 @@ while read -r grp name ver dir file url; do
     fi
 
     excl=()
-    excl_re='^$'
+    excl_pfx=""
     for e in $(excludes_for "$name"); do
         excl+=(--exclude "$dir/$e")
-        excl_re="$excl_re|^$dir/$e(/|$)"
+        excl_pfx="$excl_pfx $dir/$e"
     done
 
     # 3. Совпадение имён без учёта регистра.
@@ -167,7 +167,12 @@ while read -r grp name ver dir file url; do
         # awk вместо head: head закрывает трубу раньше времени, и pipefail
         # молча обрывал скрипт.
         clash=$(tar -tf "$DL/$file" ${members[@]+"${members[@]}"} \
-                | LC_ALL=C sed 's|/$||' | LC_ALL=C grep -Ev "$excl_re" | LC_ALL=C tr '[:upper:]' '[:lower:]' \
+                | LC_ALL=C sed 's|/$||' | LC_ALL=C awk -v pfx="$excl_pfx" '
+                    BEGIN { n = split(tolower(pfx), p, " ") }
+                    { l = tolower($0)
+                      for (i = 1; i <= n; i++)
+                          if (l == p[i] || index(l, p[i] "/") == 1) next
+                      print }' | LC_ALL=C tr '[:upper:]' '[:lower:]' \
                 | LC_ALL=C sort | LC_ALL=C uniq -d | awk 'NR <= 20') \
             || die "$file: не удалось проверить имена в свёртке"
         if [ -n "$clash" ]; then
