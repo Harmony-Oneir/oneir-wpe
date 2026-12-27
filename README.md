@@ -27,7 +27,7 @@ WPE WebKit OpenHarmony 7.0, x86_64. Стенд oneir: Lenovo с Intel HD 620.
 |---|------|----------------|-----------|
 | 1 | Исходники | `third_party/`, `sources.sha256` | готово |
 | 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | готово |
-| 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | в работе |
+| 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | готово |
 | 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | — |
 | 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | — |
 | 6 | GL на стенде | Mesa zink поверх anv, обёртка EGL с GL→Vulkan | — |
@@ -169,4 +169,5 @@ chmod +x wpe.sh
 
 `./wpe.sh smoke` запускает «привет» во временном каталоге на стенде
 (`/data/local/tmp`) и убирает за собой; в `/system` ничего не пишет. Адрес
-стенда и путь к hdc берутся из `config.sh` (`HDC_TARGET`, `HDC`).
+стенда, путь к hdc и его библиотеки берутся из `config.sh` (`HDC_TARGET`,
+`HDC`, `LIBS`); относительные пути считаются от дерева oneir.

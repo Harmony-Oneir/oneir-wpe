@@ -23,4 +23,7 @@ IMAGE=${IMAGE:-oneir-wpe-build}
 # hdc собран в дереве oneir. Относительные пути в HDC и LIBS (как в
 # окружении для дерева) считаются от TREE.
 HDC=${HDC:-out/oneir/clang_x64/developtools/hdc/hdc}
+# Библиотеки, без которых hdc из дерева не запускается (libusb_shared.so и др.).
+# Действует, если LIBS не экспортирован в окружение.
+LIBS=${LIBS:-out/oneir/clang_x64/arkcompiler/ets_frontend:out/oneir/clang_x64/arkcompiler/runtime_core:out/oneir/clang_x64/commonlibrary/ylong_runtime:out/oneir/clang_x64/communication/netmanager_base:out/oneir/clang_x64/distributeddatamgr/data_share:out/oneir/clang_x64/obj/third_party/rust/crates/clap/clap_derive/lib:out/oneir/clang_x64/obj/third_party/rust/crates/serde/serde_derive/lib:out/oneir/clang_x64/security/selinux:out/oneir/clang_x64/thirdparty/icu:out/oneir/clang_x64/thirdparty/libusb:out/oneir/clang_x64/thirdparty/libuv:out/oneir/clang_x64/thirdparty/pcre2:out/oneir/clang_x64/thirdparty/rust_cxx:out/oneir/clang_x64/thirdparty/selinux:out/oneir/clang_x64/thirdparty/zlib}
 HDC_TARGET=${HDC_TARGET:-192.168.88.222:8710}
