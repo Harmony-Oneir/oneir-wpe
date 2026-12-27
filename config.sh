@@ -18,3 +18,7 @@ TARGET=x86_64-linux-ohos
 
 # Имя docker-образа.
 IMAGE=${IMAGE:-oneir-wpe-build}
+
+# Стенд: hdc и адрес устройства (для ./wpe.sh smoke и укладки).
+HDC=${HDC:-hdc}
+HDC_TARGET=${HDC_TARGET:-192.168.88.222:8710}

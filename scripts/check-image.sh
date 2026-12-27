@@ -14,7 +14,13 @@ echo "Средства сборки:"
 for t in clang-18 clang++-18 ld.lld-18 llvm-ar-18 llvm-ranlib-18 llvm-strip-18 \
          cmake ninja meson make pkg-config autoconf automake libtoolize \
          ruby perl gperf bison flex unifdef nasm python3 git patch; do
-    if command -v "$t" >/dev/null; then pass "$t — $(ver "$t" --version)"
+    if command -v "$t" >/dev/null; then
+        case "$t" in
+            perl)    v=$(perl -e 'printf "perl %vd", $^V') ;;
+            unifdef) v=$(unifdef -V 2>&1 | head -1) ;;
+            *)       v=$(ver "$t" --version) ;;
+        esac
+        pass "$t — $v"
     else fail "$t"; fi
 done
 

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Точка входа. Запускается на Linux-машине сборки, не в контейнере.
 #
-#   ./wpe.sh image     собрать docker-образ
-#   ./wpe.sh check     проверить образ и подключённые каталоги
-#   ./wpe.sh shell     войти в оболочку контейнера
-#   ./wpe.sh run КОМ…  выполнить команду в контейнере
-#
-# Следующие этапы добавят сюда свои команды (deps, engine, ...).
+#   ./wpe.sh image            собрать docker-образ                    (этап 2)
+#   ./wpe.sh check            проверить образ и подключённые каталоги (этап 2)
+#   ./wpe.sh toolchain        описания перекрёстной сборки            (этап 3)
+#   ./wpe.sh libcxx           libc++ 18                               (этап 3)
+#   ./wpe.sh toolchain-check  собрать «привет» на C и C++             (этап 3)
+#   ./wpe.sh smoke            запустить «привет» на стенде через hdc  (этап 3)
+#   ./wpe.sh shell            войти в оболочку контейнера
+#   ./wpe.sh run КОМ…         выполнить команду в контейнере
 
 set -euo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/config.sh"
@@ -41,6 +43,10 @@ case "${1:-}" in
            run bash scripts/check-image.sh ;;
     shell) have_image || docker build -t "$IMAGE" "$REPO/docker"
            run bash ;;
+    toolchain)       run bash scripts/toolchain.sh ;;
+    libcxx)          run bash scripts/build-libcxx.sh ;;
+    toolchain-check) run bash scripts/check-toolchain.sh ;;
+    smoke)           bash "$REPO/scripts/smoke.sh" ;;
     run)   shift; run "$@" ;;
-    *)     sed -n '2,10p' "$0"; exit 1 ;;
+    *)     sed -n '2,13p' "$0"; exit 1 ;;
 esac

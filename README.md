@@ -27,7 +27,7 @@ WPE WebKit OpenHarmony 7.0, x86_64. Стенд oneir: Lenovo с Intel HD 620.
 |---|------|----------------|-----------|
 | 1 | Исходники | `third_party/`, `sources.sha256` | готово |
 | 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | готово |
-| 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | — |
+| 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | в работе |
 | 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | — |
 | 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | — |
 | 6 | GL на стенде | Mesa zink поверх anv, обёртка EGL с GL→Vulkan | — |
@@ -38,9 +38,10 @@ WPE WebKit OpenHarmony 7.0, x86_64. Стенд oneir: Lenovo с Intel HD 620.
 ## Устройство каталога
 
 ```
-wpe.sh            точка входа: ./wpe.sh image | check | shell
+wpe.sh            точка входа: ./wpe.sh без доводов — список команд
 config.sh         пути: пакет разработчика, дерево oneir, имя образа
 docker/           Dockerfile образа для сборки
+toolchain/shim/   подкладки под изъяны заголовков пакета разработчика
 sources.list      что берём: группа, имя, версия, адрес
 sources.sha256    контрольные суммы свёрток
 scripts/          скрипты этапов
@@ -130,3 +131,42 @@ chmod +x wpe.sh
 чтения: сборка в них ничего не пишет.
 
 Если `./wpe.sh check` пишет «Всё на месте», этап 2 закончен.
+
+## Этап 3. Цепочка сборки и libc++ 18
+
+```sh
+./wpe.sh toolchain         # описания перекрёстной сборки в build/toolchain/
+./wpe.sh libcxx            # libc++ 18 в stage/libcxx18
+./wpe.sh toolchain-check   # «привет» на C и C++23
+./wpe.sh smoke             # запустить «привет» на стенде через hdc
+```
+
+Компилятор — clang 18 из образа, цель `x86_64-linux-ohos`, sysroot из
+пакета разработчика. Что подставляется и почему:
+
+- **Каталог времени исполнения** (`build/toolchain/clang-rt`): заголовки
+  clang 18 и `libclang_rt.builtins.a` из пакета разработчика.
+- **Пустые `crtbegin*.o`/`crtend*.o`** (`build/toolchain/crt`): clang ищет
+  их по имени, а musl в OpenHarmony обходится `.init_array`.
+- **Своя libc++ 18.** Ключ `-stdlib=libc++` для этой цели подставляет
+  libc++ OpenHarmony 15-й версии, а WebKit 2.54 требует C++23. Поэтому
+  везде стоят `-nostdinc++ -nostdlib++`, а наши библиотеки названы прямо.
+  Каталог `$NDK/llvm/lib/x86_64-linux-ohos` в путях поиска намеренно
+  отсутствует: в нём лежит их `libc++_shared.so`.
+- **libc++ ставится в `stage/libcxx18`**, а не в `stage/root/system`: в
+  `/system/lib64` на устройстве уже есть `libc++.so` OpenHarmony.
+- **Подкладка `toolchain/shim/linux/socket.h`.** Заголовки ядра в пакете
+  взяты из набора для Android и повторно объявляют `sockaddr_storage`.
+
+Порождённые файлы (`build/toolchain/`):
+
+| Файл | Для чего |
+|------|----------|
+| `ohos-bootstrap.toolchain.cmake` | libc++ (без нашей libc++ и stage) |
+| `ohos.toolchain.cmake` | остальное на CMake |
+| `ohos.cross` | Meson |
+| `autotools.env` | сборки на configure |
+
+`./wpe.sh smoke` запускает «привет» во временном каталоге на стенде
+(`/data/local/tmp`) и убирает за собой; в `/system` ничего не пишет. Адрес
+стенда и путь к hdc берутся из `config.sh` (`HDC_TARGET`, `HDC`).
