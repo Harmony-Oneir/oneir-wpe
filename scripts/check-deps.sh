@@ -156,7 +156,8 @@ int main(int argc, char **argv) {
     const char *url = argc > 1 ? argv[1] : "https://example.com/";
 
     /* libxml2: разобрать строку. */
-    xmlDocPtr doc = xmlReadMemory("<a><b>привет</b></a>", 21, "x.xml", "UTF-8", 0);
+    const char *xml = "<a><b>привет</b></a>";
+    xmlDocPtr doc = xmlReadMemory(xml, (int)strlen(xml), "x.xml", "UTF-8", 0);
     /* sqlite: база в памяти. */
     sqlite3 *db; char *err = NULL;
     int sq = sqlite3_open(":memory:", &db) == SQLITE_OK &&
