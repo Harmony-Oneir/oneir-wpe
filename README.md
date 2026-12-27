@@ -1,6 +1,6 @@
 # oneir-wpe
 
-WPE WebKit на стенде oneir: OpenHarmony 7.0, x86_64, Lenovo с Intel HD 620.
+WPE WebKit OpenHarmony 7.0, x86_64. Стенд oneir: Lenovo с Intel HD 620.
 
 Эта часть живёт отдельно от дерева OpenHarmony. Здесь лежат исходники
 движка и всех его зависимостей, наши правки к ним, скрипты сборки,
@@ -26,7 +26,7 @@ WPE WebKit на стенде oneir: OpenHarmony 7.0, x86_64, Lenovo с Intel HD 
 | № | Этап | Что получается | Состояние |
 |---|------|----------------|-----------|
 | 1 | Исходники | `third_party/`, `sources.sha256` | готово |
-| 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | в работе |
+| 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | готово |
 | 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | — |
 | 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | — |
 | 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | — |
