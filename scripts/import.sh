@@ -16,6 +16,7 @@
 # разницу между версиями.
 
 set -euo pipefail
+trap 'printf "\033[1;31mОШИБКА: сбой в строке %s: %s\033[0m\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 LIST=$ROOT/sources.list
@@ -47,7 +48,15 @@ done
 if [ "$LISTMODE" = 1 ]; then
     entries | while read -r grp name ver dir file url; do
         st="не скачан"; [ -f "$DL/$file" ] && st="скачан"
-        [ -f "$TP/$name/.oneir-source" ] && st="$st, в репозитории: $(awk '{print $2}' "$TP/$name/.oneir-source")"
+        if [ -f "$TP/$name/.oneir-source" ]; then
+            v=$(awk '{print $2}' "$TP/$name/.oneir-source")
+            if git -C "$ROOT" ls-files --error-unmatch "third_party/$name/.oneir-source" >/dev/null 2>&1 \
+               && [ -z "$(git -C "$ROOT" status --porcelain -- "third_party/$name")" ]; then
+                st="$st, закоммичен: $v"
+            else
+                st="$st, НЕ закоммичен (недоделан): $v"
+            fi
+        fi
         printf '%-10s %-18s %-10s %s\n' "$grp" "$name" "$ver" "$st"
     done
     exit 0
@@ -64,6 +73,16 @@ touch "$probe-a"; [ -e "$probe-A" ] && CASE_SENSITIVE=0; rm -f "$probe-a"
 [ "${CASE_CHECK:-0}" = 1 ] && CASE_SENSITIVE=0   # проверять всегда
 [ "$CASE_SENSITIVE" = 0 ] && warn "файловая система не различает регистр — проверяю каждую свёртку на совпадающие имена"
 
+# Что не берём из свёрток (пути от корня свёртки). Справки WebKit
+# сгенерированы и содержат имена, различающиеся только регистром
+# (KEY_A/KEY_a), а для сборки не нужны.
+excludes_for() {
+    case "$1" in
+        wpewebkit) echo "documentation" ;;
+        *) ;;
+    esac
+}
+
 # Из LLVM берём только то, что нужно для libc++/libc++abi/libunwind.
 LLVM_KEEP="runtimes cmake libcxx libcxxabi libunwind llvm/cmake llvm/utils/lit llvm/utils/llvm-lit"
 
@@ -74,8 +93,16 @@ while read -r grp name ver dir file url; do
     want "$name" || continue
     dst=$TP/$name
 
-    if [ -f "$dst/.oneir-source" ] && [ "$(awk '{print $2}' "$dst/.oneir-source")" = "$ver" ]; then
+    # Пропускаем, только если эта версия уже закоммичена и не тронута.
+    # Недоделанный импорт (упал на середине) переделывается начисто.
+    if [ -f "$dst/.oneir-source" ] && [ "$(awk '{print $2}' "$dst/.oneir-source")" = "$ver" ] \
+       && git -C "$ROOT" ls-files --error-unmatch "third_party/$name/.oneir-source" >/dev/null 2>&1 \
+       && [ -z "$(git -C "$ROOT" status --porcelain -- "third_party/$name")" ]; then
         continue
+    fi
+    if [ -e "$dst" ] && ! git -C "$ROOT" ls-files --error-unmatch "third_party/$name/.oneir-source" >/dev/null 2>&1; then
+        warn "$name: остался недоделанный импорт — переделываю"
+        git -C "$ROOT" reset -q -- "third_party/$name" 2>/dev/null || true
     fi
     if [ ! -f "$DL/$file" ]; then
         if [ -d "$DL/$dir" ]; then
@@ -101,6 +128,13 @@ while read -r grp name ver dir file url; do
 
     say "$name $ver"
 
+    # Места нужно примерно: распакованное (до 10 размеров свёртки) + объекты git.
+    need_kb=$(( $(du -k "$DL/$file" | awk '{print $1}') * 12 ))
+    free_kb=$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')
+    if [ "$free_kb" -lt "$need_kb" ]; then
+        die "мало места: свободно $((free_kb/1024)) МБ, для $name нужно около $((need_kb/1024)) МБ"
+    fi
+
     # 1. Сумма (новая записывается только после удачной распаковки).
     have=$(sha "$DL/$file")
     want_sum=$(known_sum "$file")
@@ -120,10 +154,22 @@ while read -r grp name ver dir file url; do
         done
     fi
 
+    excl=()
+    excl_re='^$'
+    for e in $(excludes_for "$name"); do
+        excl+=(--exclude "$dir/$e")
+        excl_re="$excl_re|^$dir/$e(/|$)"
+    done
+
     # 3. Совпадение имён без учёта регистра.
     if [ "$CASE_SENSITIVE" = 0 ]; then
-        clash=$(tar -tf "$DL/$file" ${members[@]+"${members[@]}"} | sed 's|/$||' \
-                | tr '[:upper:]' '[:lower:]' | sort | uniq -d | head -5)
+        # LC_ALL=C: в WebKit есть имена не в UTF-8, на них tr/sort мака падают.
+        # awk вместо head: head закрывает трубу раньше времени, и pipefail
+        # молча обрывал скрипт.
+        clash=$(tar -tf "$DL/$file" ${members[@]+"${members[@]}"} \
+                | LC_ALL=C sed 's|/$||' | LC_ALL=C grep -Ev "$excl_re" | LC_ALL=C tr '[:upper:]' '[:lower:]' \
+                | LC_ALL=C sort | LC_ALL=C uniq -d | awk 'NR <= 20') \
+            || die "$file: не удалось проверить имена в свёртке"
         if [ -n "$clash" ]; then
             die "$file: есть имена, различающиеся только регистром — на этом диске они затрут друг друга:
 $clash
@@ -134,7 +180,7 @@ $clash
     # 4. Распаковать начисто.
     tmp=$TP/.import-$$
     rm -rf "$tmp"; mkdir -p "$tmp"
-    tar -C "$tmp" -xf "$DL/$file" ${members[@]+"${members[@]}"}
+    tar -C "$tmp" ${excl[@]+"${excl[@]}"} -xf "$DL/$file" ${members[@]+"${members[@]}"}
     [ -d "$tmp/$dir" ] || die "после распаковки $file нет каталога $dir"
     if [ "$name" = llvm-project ]; then
         # Тесты не собираем, а весят они больше всего остального.
@@ -165,8 +211,10 @@ $huge"
     find "$dst" \( -name .DS_Store -o -name "._*" \) -type f -delete   # мусор Finder
             git -C "$ROOT" add -f -A -- "third_party/$name"
     git -C "$ROOT" add -- sources.sha256
+    ex_note="без: $(excludes_for "$name")"; [ "$ex_note" = "без: " ] && ex_note="целиком"
+    [ "$name" = llvm-project ] && ex_note="только: $LLVM_KEEP (без тестов)"
     git -C "$ROOT" commit -q -m "Импорт $name $ver" \
-        -m "Свёртка: $file" -m "Адрес: $url" -m "sha256: $have"
+        -m "Свёртка: $file" -m "Адрес: $url" -m "sha256: $have" -m "Взято: $ex_note"
     say "$name $ver: закоммичен ($(du -sh "$dst" | awk '{print $1}'))"
     done_count=$((done_count + 1))
 done < <(entries)
