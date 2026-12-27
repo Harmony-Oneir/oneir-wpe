@@ -9,6 +9,7 @@
 #   ./wpe.sh smoke            запустить «привет» на стенде через hdc  (этап 3)
 #   ./wpe.sh deps [группа…]   зависимости в stage/root/system         (этап 4)
 #   ./wpe.sh deps-check       собрать проверки зависимостей           (этап 4)
+#   ./wpe.sh engine           WPE WebKit в stage/root/system          (этап 5)
 #   ./wpe.sh shell            войти в оболочку контейнера
 #   ./wpe.sh run КОМ…         выполнить команду в контейнере
 
@@ -34,6 +35,7 @@ run() {
     docker run --rm ${tty[@]+"${tty[@]}"} "${mounts[@]}" \
         --user "$(id -u):$(id -g)" -e HOME=/tmp \
         -e REPO="$REPO" -e NDK="$NDK" -e TREE="$TREE" \
+        -e FORCE -e FRESH -e CONFIGURE_ONLY -e JOBS \
         -w "$REPO" "$IMAGE" "$@"
 }
 
@@ -51,6 +53,7 @@ case "${1:-}" in
     smoke)           bash "$REPO/scripts/smoke.sh" ;;
     deps)            shift; run bash scripts/deps.sh "$@" ;;
     deps-check)      run bash scripts/check-deps.sh ;;
+    engine)          run bash scripts/build-engine.sh ;;
     run)   shift; run "$@" ;;
-    *)     sed -n '2,15p' "$0"; exit 1 ;;
+    *)     sed -n '2,16p' "$0"; exit 1 ;;
 esac

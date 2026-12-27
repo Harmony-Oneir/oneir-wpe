@@ -28,8 +28,8 @@ WPE WebKit OpenHarmony 7.0, x86_64. Стенд oneir: Lenovo с Intel HD 620.
 | 1 | Исходники | `third_party/`, `sources.sha256` | готово |
 | 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | готово |
 | 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | готово |
-| 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | в работе |
-| 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | — |
+| 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | готово, кроме media |
+| 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | в работе |
 | 6 | GL на стенде | Mesa zink поверх anv, обёртка EGL с GL→Vulkan | — |
 | 7 | Площадка вывода | `libWPEPlatformOHOS.so` | — |
 | 8 | Укладка на стенд | только нужное для работы, через hdc | — |
@@ -239,3 +239,24 @@ meson входит в метку сборки, так что после смен
 Своё описание `zlib.pc`: zlib берём из пакета разработчика, но описания для
 pkg-config там нет, а libpng, freetype, libsoup и WebKit спрашивают именно
 его. `deps base` пишет его в `stage/root/system/lib64/pkgconfig/`.
+
+## Этап 5. Движок
+
+```sh
+CONFIGURE_ONLY=1 ./wpe.sh engine   # только настройка — минуты
+./wpe.sh engine                    # настройка и сборка — пара часов
+```
+
+WPE WebKit собирается из `build/src/wpewebkit` (выпуск + `patches/wpewebkit`)
+в `build/obj/wpewebkit`, журнал — `build/logs/wpewebkit.log`. Каталог сборки
+не стирается: прерванная сборка при повторном запуске продолжается с места
+остановки. Настройка (cmake) повторяется, только если изменились патчи или
+переключатели. С чистого листа — `FRESH=1 ./wpe.sh engine`.
+
+Первая сборка — без звука и видео (`ENABLE_VIDEO=OFF`, `USE_GSTREAMER=OFF`):
+так быстрее увидеть страницу. Их включит группа `media`. Остальные
+переключатели — в `scripts/build-engine.sh`, у каждого написано, зачем.
+
+Перед общей сборкой порождаются все заголовки из `DerivedSources`: ninja
+узнаёт зависимости по ним только после первой удачной сборки файла, и
+иначе возникает гонка (так падал `WebKitDirectoryInputStreamData.h`).
