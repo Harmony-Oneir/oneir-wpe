@@ -24,8 +24,8 @@ WPE WebKit на стенде oneir: OpenHarmony 7.0, x86_64, Lenovo с Intel HD 
 
 | № | Этап | Что получается | Состояние |
 |---|------|----------------|-----------|
-| 1 | Исходники | `third_party/`, `sources.sha256` | в работе |
-| 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | — |
+| 1 | Исходники | `third_party/`, `sources.sha256` | готово |
+| 2 | Образ для сборки | docker-образ с clang 18, meson, cmake | в работе |
 | 3 | Цепочка сборки | cross-файл meson, cmake toolchain, libc++ 18 | — |
 | 4 | Зависимости | glib, soup, icu, шрифты, … в `stage/` | — |
 | 5 | Движок | `libWPEWebKit-2.0`, WPEWebProcess, WPENetworkProcess | — |
@@ -37,6 +37,9 @@ WPE WebKit на стенде oneir: OpenHarmony 7.0, x86_64, Lenovo с Intel HD 
 ## Устройство каталога
 
 ```
+wpe.sh            точка входа: ./wpe.sh image | check | shell
+config.sh         пути: пакет разработчика, дерево oneir, имя образа
+docker/           Dockerfile образа для сборки
 sources.list      что берём: группа, имя, версия, адрес
 sources.sha256    контрольные суммы свёрток
 scripts/          скрипты этапов
@@ -98,3 +101,29 @@ git push -u origin main
 cd /mnt/ohos
 git clone git@github.com:<you>/oneir-wpe.git
 ```
+
+## Этап 2. Образ для сборки
+
+Собирается на Linux-машине, где лежат пакет разработчика и дерево oneir.
+
+```sh
+cd /mnt/ohos/oneir-wpe
+chmod +x wpe.sh
+./wpe.sh image      # собрать образ oneir-wpe-build
+./wpe.sh check      # проверить, что всё на месте
+```
+
+Пути берутся из `config.sh`, любой можно переопределить при запуске:
+
+| Переменная | По умолчанию | Что это |
+|------------|--------------|---------|
+| `NDK`  | `/mnt/ohos/OpenHarmony-6.1-Release/prebuilts/ohos-sdk/linux/26.0.0/native` | пакет разработчика, API 26 |
+| `TREE` | `/mnt/ohos/OpenHarmont7` | дерево oneir, только для чтения |
+| `IMAGE`| `oneir-wpe-build` | имя образа |
+
+В контейнер эти каталоги подключаются под теми же путями, что и снаружи.
+Тогда пути, которые сборка вшивает в файлы `.pc` и в журналы, одинаковы
+внутри и снаружи. Пакет разработчика и дерево подключаются только для
+чтения: сборка в них ничего не пишет.
+
+Если `./wpe.sh check` пишет «Всё на месте», этап 2 закончен.

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Точка входа. Запускается на Linux-машине сборки, не в контейнере.
+#
+#   ./wpe.sh image     собрать docker-образ
+#   ./wpe.sh check     проверить образ и подключённые каталоги
+#   ./wpe.sh shell     войти в оболочку контейнера
+#   ./wpe.sh run КОМ…  выполнить команду в контейнере
+#
+# Следующие этапы добавят сюда свои команды (deps, engine, ...).
+
+set -euo pipefail
+. "$(cd "$(dirname "$0")" && pwd)/config.sh"
+
+die() { printf '\033[1;31mОШИБКА: %s\033[0m\n' "$*" >&2; exit 1; }
+
+command -v docker >/dev/null || die "нет docker"
+[ -d "$NDK/sysroot" ] || die "нет пакета разработчика: $NDK/sysroot (задайте NDK=...)"
+
+# Каталоги подключаются под теми же путями, что и снаружи: пути, вшитые
+# при сборке в файлы .pc и журналы, тогда одинаковы внутри и снаружи.
+# Пакет разработчика и дерево oneir — только для чтения.
+mounts=(-v "$REPO:$REPO" -v "$NDK:$NDK:ro")
+[ -d "$TREE" ] && mounts+=(-v "$TREE:$TREE:ro")
+
+# --user — чтобы файлы принадлежали вам, а не root.
+# HOME=/tmp — домашнего каталога в контейнере нет, а meson и pip туда пишут.
+run() {
+    local tty=()
+    [ -t 0 ] && [ -t 1 ] && tty=(-it)
+    docker run --rm ${tty[@]+"${tty[@]}"} "${mounts[@]}" \
+        --user "$(id -u):$(id -g)" -e HOME=/tmp \
+        -e REPO="$REPO" -e NDK="$NDK" -e TREE="$TREE" \
+        -w "$REPO" "$IMAGE" "$@"
+}
+
+have_image() { docker image inspect "$IMAGE" >/dev/null 2>&1; }
+
+case "${1:-}" in
+    image) docker build -t "$IMAGE" "$REPO/docker" ;;
+    check) have_image || docker build -t "$IMAGE" "$REPO/docker"
+           run bash scripts/check-image.sh ;;
+    shell) have_image || docker build -t "$IMAGE" "$REPO/docker"
+           run bash ;;
+    run)   shift; run "$@" ;;
+    *)     sed -n '2,10p' "$0"; exit 1 ;;
+esac
