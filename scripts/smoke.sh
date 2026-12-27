@@ -15,9 +15,20 @@ say() { printf '\033[1;36m==> %s\033[0m\n' "$*"; }
 OUT=$REPO/build/toolchain-test
 CXX18=$REPO/stage/libcxx18
 [ -x "$OUT/hello-cxx" ] || die "нет build/toolchain-test/hello-cxx — сначала ./wpe.sh toolchain-check"
-command -v "$HDC" >/dev/null || die "нет $HDC (задайте HDC=/путь/к/hdc)"
+# Относительные пути — от дерева oneir: так они заданы в окружении для дерева.
+case "$HDC" in /*) ;; */*) HDC=$TREE/$HDC ;; esac
+command -v "$HDC" >/dev/null || die "нет hdc: $HDC (задайте HDC=/путь/к/hdc)"
 
-h() { "$HDC" -t "$HDC_TARGET" "$@"; }
+# Библиотеки для hdc из дерева: LIBS — список через «:», пути от TREE.
+HDC_LIBS=""
+IFS=: read -r -a _libs <<< "${LIBS:-}"
+for l in ${_libs[@]+"${_libs[@]}"}; do
+    [ -n "$l" ] || continue
+    case "$l" in /*) ;; *) l=$TREE/$l ;; esac
+    HDC_LIBS=${HDC_LIBS:+$HDC_LIBS:}$l
+done
+
+h() { LD_LIBRARY_PATH=${HDC_LIBS}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} "$HDC" -t "$HDC_TARGET" "$@"; }
 D=/data/local/tmp/oneir-wpe-smoke
 
 say "стенд $HDC_TARGET"

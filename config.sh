@@ -20,5 +20,7 @@ TARGET=x86_64-linux-ohos
 IMAGE=${IMAGE:-oneir-wpe-build}
 
 # Стенд: hdc и адрес устройства (для ./wpe.sh smoke и укладки).
-HDC=${HDC:-hdc}
+# hdc собран в дереве oneir. Относительные пути в HDC и LIBS (как в
+# окружении для дерева) считаются от TREE.
+HDC=${HDC:-out/oneir/clang_x64/developtools/hdc/hdc}
 HDC_TARGET=${HDC_TARGET:-192.168.88.222:8710}
