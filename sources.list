@@ -1,0 +1,54 @@
+# Исходники WPE WebKit для oneir (OpenHarmony 7.0, x86_64).
+#
+# Поля через пробелы:
+#   группа  имя  версия  каталог_после_распаковки  файл  адрес
+#
+# Группы:
+#   toolchain  — своя libc++ 18 (их libc++ 15 движку не подходит)
+#   base       — glib и то, без чего она не собирается
+#   graphics   — EGL-обвязка, клавиатура, картинки
+#   fonts      — письменности и шрифты
+#   data       — разметка и база
+#   net        — сеть и защищённые соединения
+#   media      — звук и видео (GStreamer, ALSA)
+#   engine     — сам WPE WebKit
+#
+# Контрольные суммы лежат в sources.sha256 (см. scripts/fetch.sh).
+
+toolchain llvm-project    18.1.8   llvm-project-18.1.8.src   llvm-project-18.1.8.src.tar.xz   https://github.com/llvm/llvm-project/releases/download/llvmorg-18.1.8/llvm-project-18.1.8.src.tar.xz
+
+base      libffi          3.4.6    libffi-3.4.6              libffi-3.4.6.tar.gz              https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz
+base      pcre2           10.44    pcre2-10.44               pcre2-10.44.tar.gz               https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.44/pcre2-10.44.tar.gz
+base      glib            2.78.6   glib-2.78.6               glib-2.78.6.tar.xz               https://download.gnome.org/sources/glib/2.78/glib-2.78.6.tar.xz
+
+graphics  libxkbcommon    1.7.0    libxkbcommon-1.7.0        libxkbcommon-1.7.0.tar.xz        https://xkbcommon.org/download/libxkbcommon-1.7.0.tar.xz
+graphics  libepoxy        1.5.10   libepoxy-1.5.10           libepoxy-1.5.10.tar.gz           https://github.com/anholt/libepoxy/archive/refs/tags/1.5.10.tar.gz
+graphics  libpng          1.6.43   libpng-1.6.43             libpng-1.6.43.tar.gz             https://download.sourceforge.net/libpng/libpng-1.6.43.tar.gz
+graphics  libjpeg-turbo   3.0.3    libjpeg-turbo-3.0.3       libjpeg-turbo-3.0.3.tar.gz       https://github.com/libjpeg-turbo/libjpeg-turbo/archive/refs/tags/3.0.3.tar.gz
+graphics  libwebp         1.4.0    libwebp-1.4.0             libwebp-1.4.0.tar.gz             https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.4.0.tar.gz
+
+fonts     icu             74.2     icu                       icu4c-74_2-src.tgz               https://github.com/unicode-org/icu/releases/download/release-74-2/icu4c-74_2-src.tgz
+fonts     freetype        2.13.2   freetype-2.13.2           freetype-2.13.2.tar.xz           https://download.savannah.gnu.org/releases/freetype/freetype-2.13.2.tar.xz
+fonts     harfbuzz        8.5.0    harfbuzz-8.5.0            harfbuzz-8.5.0.tar.xz            https://github.com/harfbuzz/harfbuzz/releases/download/8.5.0/harfbuzz-8.5.0.tar.xz
+fonts     expat           2.6.2    expat-2.6.2               expat-2.6.2.tar.xz               https://github.com/libexpat/libexpat/releases/download/R_2_6_2/expat-2.6.2.tar.xz
+fonts     fontconfig      2.15.0   fontconfig-2.15.0         fontconfig-2.15.0.tar.xz         https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz
+
+data      libxml2         2.12.7   libxml2-2.12.7            libxml2-2.12.7.tar.xz            https://download.gnome.org/sources/libxml2/2.12/libxml2-2.12.7.tar.xz
+data      sqlite          3460100  sqlite-autoconf-3460100   sqlite-autoconf-3460100.tar.gz   https://www.sqlite.org/2024/sqlite-autoconf-3460100.tar.gz
+
+net       libtasn1        4.19.0   libtasn1-4.19.0           libtasn1-4.19.0.tar.gz           https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.19.0.tar.gz
+net       libgpg-error    1.50     libgpg-error-1.50         libgpg-error-1.50.tar.bz2        https://gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.50.tar.bz2
+net       libgcrypt       1.10.3   libgcrypt-1.10.3          libgcrypt-1.10.3.tar.bz2         https://gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-1.10.3.tar.bz2
+net       openssl         3.0.15   openssl-3.0.15            openssl-3.0.15.tar.gz            https://www.openssl.org/source/openssl-3.0.15.tar.gz
+net       nghttp2         1.61.0   nghttp2-1.61.0            nghttp2-1.61.0.tar.xz            https://github.com/nghttp2/nghttp2/releases/download/v1.61.0/nghttp2-1.61.0.tar.xz
+net       libpsl          0.21.5   libpsl-0.21.5             libpsl-0.21.5.tar.gz             https://github.com/rockdaboot/libpsl/releases/download/0.21.5/libpsl-0.21.5.tar.gz
+net       libsoup         3.4.4    libsoup-3.4.4             libsoup-3.4.4.tar.xz             https://download.gnome.org/sources/libsoup/3.4/libsoup-3.4.4.tar.xz
+net       glib-networking 2.78.1   glib-networking-2.78.1    glib-networking-2.78.1.tar.xz    https://download.gnome.org/sources/glib-networking/2.78/glib-networking-2.78.1.tar.xz
+
+media     alsa-lib        1.2.11   alsa-lib-1.2.11           alsa-lib-1.2.11.tar.bz2          https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.11.tar.bz2
+media     gstreamer       1.24.12  gstreamer-1.24.12         gstreamer-1.24.12.tar.xz         https://gstreamer.freedesktop.org/src/gstreamer/gstreamer-1.24.12.tar.xz
+media     gst-plugins-base 1.24.12 gst-plugins-base-1.24.12  gst-plugins-base-1.24.12.tar.xz  https://gstreamer.freedesktop.org/src/gst-plugins-base/gst-plugins-base-1.24.12.tar.xz
+media     gst-plugins-good 1.24.12 gst-plugins-good-1.24.12  gst-plugins-good-1.24.12.tar.xz  https://gstreamer.freedesktop.org/src/gst-plugins-good/gst-plugins-good-1.24.12.tar.xz
+media     gst-plugins-bad 1.24.12  gst-plugins-bad-1.24.12   gst-plugins-bad-1.24.12.tar.xz   https://gstreamer.freedesktop.org/src/gst-plugins-bad/gst-plugins-bad-1.24.12.tar.xz
+
+engine    wpewebkit       2.54.0   wpewebkit-2.54.0          wpewebkit-2.54.0.tar.xz          https://wpewebkit.org/releases/wpewebkit-2.54.0.tar.xz
