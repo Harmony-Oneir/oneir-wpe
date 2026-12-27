@@ -46,20 +46,33 @@ say "hello-cxx"
 h shell "LD_LIBRARY_PATH=$D $D/hello-cxx"
 
 # Проверки зависимостей (этап 4), если собраны: программы и библиотеки из
-# stage/root/system/lib64 рядом, без записи в /system.
+# stage/root/system/lib64 кладутся рядом, в /system ничего не пишется.
 DT=$REPO/build/deps-test
 SYSDIR=$REPO/stage/root/system
-if [ -x "$DT/hello-glib" ]; then
-    for f in "$DT/hello-glib" "$SYSDIR"/lib64/lib{glib,gobject,gio,gmodule}-2.0.so.0 "$SYSDIR"/lib64/libintl.so.8; do
+
+# LANG=C.UTF-8: без него glib считает, что вывод только ASCII, и заменяет
+# кириллицу звёздочками.
+run_dep() {   # run_dep ИМЯ библиотека…
+    local name=$1; shift
+    [ -x "$DT/$name" ] || return 0
+    for f in "$DT/$name" "$@"; do
         h file send "$(readlink -f "$f")" "$D/$(basename "$f")" >/dev/null
     done
-    # gio тянет libz.so. В образе oneir zlib лежит только как
-    # chipset-sdk-sp/libshared_libz.z.so, ссылки libz.so нет — даём её здесь.
-    # Для укладки движка (этап 8) ссылку надо будет добавить в образ.
-    h shell "ln -sf /system/lib64/chipset-sdk-sp/libshared_libz.z.so $D/libz.so"
-    h shell "chmod 755 $D/hello-glib"
-    say "hello-glib"
-    h shell "LD_LIBRARY_PATH=$D $D/hello-glib"
-fi
+    h shell "chmod 755 $D/$name"
+    say "$name"
+    h shell "LANG=C.UTF-8 LD_LIBRARY_PATH=$D $D/$name"
+}
+
+# Ссылки на системные библиотеки под именами, которых в образе oneir нет:
+#  libz.so       — zlib есть только как chipset-sdk-sp/libshared_libz.z.so;
+#  libEGL.so.1, libGLESv2.so.2 — epoxy ищет EGL/GLES по именам с номером.
+# Для укладки движка (этап 8) их надо будет добавить в образ.
+h shell "ln -sf /system/lib64/chipset-sdk-sp/libshared_libz.z.so $D/libz.so; \
+         ln -sf /system/lib64/libEGL.so $D/libEGL.so.1; \
+         ln -sf /system/lib64/libGLESv3.so $D/libGLESv2.so.2"
+
+run_dep hello-glib "$SYSDIR"/lib64/lib{glib,gobject,gio,gmodule}-2.0.so.0 "$SYSDIR"/lib64/libintl.so.8
+# EGL «НЕТ» здесь ожидаемо, пока на стенде нет реализации GL (этап 6).
+run_dep hello-graphics "$SYSDIR"/lib64/libxkbcommon.so.0 "$SYSDIR"/lib64/libepoxy.so.0
 
 h shell "rm -rf $D" >/dev/null

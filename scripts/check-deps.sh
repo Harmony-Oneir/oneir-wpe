@@ -40,4 +40,38 @@ C
     llvm-readelf-18 -d "$OUT/hello-glib" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print "    " $NF}'
 fi
 
+# --- graphics: xkbcommon, epoxy, png, jpeg, webp ------------------------------
+if pkg-config --exists xkbcommon epoxy libpng16 libjpeg libwebp; then
+    cat > "$OUT/hello-graphics.c" <<'C'
+#include <stdio.h>
+#include <png.h>
+#include <jpeglib.h>
+#include <webp/decode.h>
+#include <xkbcommon/xkbcommon.h>
+#include <epoxy/egl.h>
+int main(void) {
+    struct jpeg_error_mgr jerr;
+    jpeg_std_error(&jerr);
+    int w = WebPGetDecoderVersion();
+    /* Без каталогов раскладок: на устройстве их нет, проверяем саму библиотеку. */
+    struct xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
+    /* epoxy: EGL ищется в libEGL.so.1 во время работы — проверяем, что нашёлся. */
+    EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    EGLint major = 0, minor = 0;
+    EGLBoolean ok = d != EGL_NO_DISPLAY && eglInitialize(d, &major, &minor);
+    printf("hello-graphics: png %s, jpeg %d, webp %d.%d.%d, xkbcommon %s, EGL %s %d.%d\n",
+           png_get_libpng_ver(NULL), JPEG_LIB_VERSION,
+           (w >> 16) & 0xff, (w >> 8) & 0xff, w & 0xff,
+           ctx ? "да" : "НЕТ", ok ? "да" : "НЕТ", major, minor);
+    return 0;
+}
+C
+    say "hello-graphics"
+    "$CLANG" $OH $CFLAGS_COMMON $(pkg-config --cflags xkbcommon epoxy libpng16 libjpeg libwebp) $OHLINK \
+        -o "$OUT/hello-graphics" "$OUT/hello-graphics.c" \
+        $(pkg-config --libs --static libpng16 libjpeg libwebp) $(pkg-config --libs xkbcommon epoxy)
+    file -b "$OUT/hello-graphics" | cut -d, -f1-2
+    llvm-readelf-18 -d "$OUT/hello-graphics" | awk '/NEEDED/ {gsub(/[][]/, "", $NF); print "    " $NF}'
+fi
+
 say "готово: build/deps-test/. Запуск на стенде: ./wpe.sh smoke"

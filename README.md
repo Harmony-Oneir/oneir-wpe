@@ -196,7 +196,8 @@ Meson запускается с `--wrap-mode=nodownload`: во время сбо
 
 | Группа | Библиотеки | Состояние |
 |--------|------------|-----------|
-| base | libffi, pcre2 (статически), proxy-libintl, glib | готово |
+| base | описание zlib, libffi, pcre2 (статически), proxy-libintl, glib | готово |
+| graphics | libxkbcommon, libepoxy, libpng, libjpeg-turbo, libwebp (картинки статически) | готово |
 
 Заметки для укладки на стенд (этап 8):
 
@@ -205,3 +206,12 @@ Meson запускается с `--wrap-mode=nodownload`: во время сбо
   Ссылку надо добавить в образ (в дереве у `shared_libz` она объявлена как
   `symlink_target_name`, но в список файлов oneir не попала).
 - **libintl.so.8** — заглушка proxy-libintl, ставится вместе с glib.
+- **libEGL.so.1, libGLESv2.so.2.** epoxy ищет EGL и GLES по именам с
+  номером, а в образе есть только `libEGL.so` и `libGLESv3.so`. Нужны
+  ссылки. Сам EGL заработает только после этапа 6 (Mesa zink).
+- **Раскладки клавиатуры.** xkbcommon собран без данных xkeyboard-config,
+  на устройстве их нет. Понадобятся площадке вывода (этап 7) — решим там.
+
+Своё описание `zlib.pc`: zlib берём из пакета разработчика, но описания для
+pkg-config там нет, а libpng, freetype, libsoup и WebKit спрашивают именно
+его. `deps base` пишет его в `stage/root/system/lib64/pkgconfig/`.
