@@ -67,6 +67,11 @@ set(CMAKE_EXE_LINKER_FLAGS_INIT    "$OHLINK $CXXLINK")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "$OHLINK $CXXLINK")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "$OHLINK $CXXLINK")
 set(CMAKE_PREFIX_PATH $SYSDIR)
+# Программы из stage — сборки под OpenHarmony, здесь они не запускаются.
+# Без этого find_program берёт их раньше /usr/bin: CMAKE_PREFIX_PATH ищется
+# первым, а FIND_ROOT_PATH_MODE_PROGRAM NEVER этого не отменяет. Так WebKit
+# получал glib-compile-resources, xmllint, icu-config из stage/root/system/bin.
+set(CMAKE_IGNORE_PATH "$SYSDIR/bin;$SYSDIR/sbin")
 # Хвост каждой строки связывания C++: наша libc++. Через обычные доводы
 # связывания не задать — WebKit их перетирает. Добавки для отдельных
 # библиотек (libsharpyuv, libintl) — на этапе зависимостей.

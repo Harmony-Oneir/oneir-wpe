@@ -34,6 +34,9 @@ export PKG_CONFIG_PATH="$SYSDIR/lib64/pkgconfig"
 
 OPTS=(
     -DPORT=WPE
+    # Программы из stage — под OpenHarmony; см. scripts/toolchain.sh.
+    # Повторено здесь, чтобы смена вошла в отпечаток и настройка повторилась.
+    "-DCMAKE_IGNORE_PATH=$SYSDIR/bin;$SYSDIR/sbin"
     -DCMAKE_BUILD_TYPE=Release
     -DCMAKE_INSTALL_PREFIX="$ROOT"
     -DCMAKE_INSTALL_LIBDIR=lib64
@@ -117,9 +120,19 @@ else
     say "настройка WPE WebKit $(awk '{print $2}' "$REPO/third_party/$NAME/.oneir-source")"
     rm -f "$STAMPS/$NAME"
     mkdir -p "$B"
+    # Найденное раньше в stage/root/system/bin остаётся в кэше и при новой
+    # настройке не ищется заново — снимаем эти записи (cmake -U).
+    unset_args=()
+    if [ -f "$B/CMakeCache.txt" ]; then
+        while IFS= read -r v; do unset_args+=(-U "$v"); done \
+            < <(grep "=$SYSDIR/s\{0,1\}bin/" "$B/CMakeCache.txt" | cut -d: -f1)
+    fi
     echo "+ cmake ${OPTS[*]}" > "$LOG"
     run_logged "$NAME" cmake -S "$SRC" -B "$B" -G Ninja \
-        -DCMAKE_TOOLCHAIN_FILE="$TC/ohos.toolchain.cmake" "${OPTS[@]}"
+        -DCMAKE_TOOLCHAIN_FILE="$TC/ohos.toolchain.cmake" ${unset_args[@]+"${unset_args[@]}"} "${OPTS[@]}"
+    if grep -n "=$SYSDIR/s\{0,1\}bin/" "$B/CMakeCache.txt"; then
+        die "настройка взяла программы из stage/root/system/bin (они под OpenHarmony и здесь не запускаются)"
+    fi
     mkdir -p "$STAMPS"; echo "$FP" > "$STAMPS/$NAME-configure"
 fi
 

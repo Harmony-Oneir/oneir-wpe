@@ -40,8 +40,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # WebKit пишет часть своего кода сам: привязки к JavaScript (ruby, perl),
 # таблицы имён (gperf), грамматики (bison, flex), чистка заголовков (unifdef).
 # nasm — для ассемблерных частей libjpeg-turbo.
+# xmllint (libxml2-utils) — glib-compile-resources зовёт его для ресурсов с
+# preprocess="xml-stripblanks" (элементы управления медиа в WebKit).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ruby perl gperf bison flex unifdef nasm \
+      ruby perl gperf bison flex unifdef nasm libxml2-utils \
  && rm -rf /var/lib/apt/lists/*
 
 # --- glib ДЛЯ МАШИНЫ СБОРКИ ---------------------------------------------------
