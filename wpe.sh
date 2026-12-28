@@ -10,6 +10,8 @@
 #   ./wpe.sh deps [группа…]   зависимости в stage/root/system         (этап 4)
 #   ./wpe.sh deps-check       собрать проверки зависимостей           (этап 4)
 #   ./wpe.sh engine           WPE WebKit в stage/root/system          (этап 5)
+#   ./wpe.sh engine-check     собрать wpe-smoke                       (этап 5)
+#   ./wpe.sh engine-smoke [url]  загрузить страницу на стенде         (этап 5)
 #   ./wpe.sh shell            войти в оболочку контейнера
 #   ./wpe.sh run КОМ…         выполнить команду в контейнере
 
@@ -54,6 +56,8 @@ case "${1:-}" in
     deps)            shift; run bash scripts/deps.sh "$@" ;;
     deps-check)      run bash scripts/check-deps.sh ;;
     engine)          run bash scripts/build-engine.sh ;;
+    engine-check)    run bash scripts/check-engine.sh ;;
+    engine-smoke)    shift; bash "$REPO/scripts/smoke-engine.sh" "$@" ;;
     run)   shift; run "$@" ;;
-    *)     sed -n '2,16p' "$0"; exit 1 ;;
+    *)     sed -n '2,18p' "$0"; exit 1 ;;
 esac
