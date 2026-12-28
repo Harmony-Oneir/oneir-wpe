@@ -172,18 +172,22 @@ fi
 # Повтор — на случай похожей гонки, которой мы ещё не встречали: он дёшев.
 
 say "сборка (журнал: build/logs/$NAME.log)"
+# Успех — по коду возврата ninja. Пробный прогон (ninja -n) для этого не
+# годится: в WebKit есть служебные цели, которые устаревают при каждом
+# запуске, и «работа» находится всегда.
 ok=0
 for attempt in 1 2; do
-    if ninja -C "$B" -j"$JOBS" 2>&1 | tee -a "$LOG" \
-         | grep -E --line-buffered '^\[[0-9]+/[0-9]+\]|FAILED' \
-         | awk '/FAILED/ { print "    " $0; next }
-                { split($1, a, /[\[\/\]]/); if (a[2] % 250 == 0 || a[2] == a[3]) print "    " $1 }'; then
-        :
-    fi
-    if ninja -C "$B" -n 2>/dev/null | grep -q '^ninja: no work to do'; then ok=1; break; fi
+    set +e
+    ninja -C "$B" -j"$JOBS" 2>&1 | tee -a "$LOG" \
+        | grep -E --line-buffered '^\[[0-9]+/[0-9]+\]|FAILED' \
+        | awk '/FAILED/ { print "    " $0; next }
+               { split($1, a, /[\[\/\]]/); if (a[2] % 250 == 0 || a[2] == a[3]) print "    " $1 }'
+    rc=${PIPESTATUS[0]}
+    set -e
+    if [ "$rc" = 0 ]; then ok=1; break; fi
     [ "$attempt" = 1 ] && say "повтор после сбоя"
 done
-[ "$ok" = 1 ] || die "сборка не прошла, ошибки: grep -n 'error:' -A6 build/logs/$NAME.log | head -60"
+[ "$ok" = 1 ] || die "сборка не прошла, ошибки: grep -n -E 'FAILED|error:' -A6 build/logs/$NAME.log | tail -60"
 
 say "установка в stage/root"
 DESTDIR="$STAGE" run_logged "$NAME" ninja -C "$B" install
